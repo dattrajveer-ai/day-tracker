@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4f46e5">
+<title>Day Tracker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f3f4f6; color: #111827; padding: 16px; max-width: 480px; margin: 0 auto; }
+  h1 { text-align: center; margin: 8px 0 4px; color: #4f46e5; }
+  .date { text-align: center; color: #6b7280; margin-bottom: 16px; }
+  .card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .card h2 { font-size: 16px; margin-bottom: 10px; }
+  .row { display: flex; align-items: center; justify-content: space-between; }
+  .val { font-size: 32px; font-weight: 700; color: #4f46e5; min-width: 70px; text-align: center; }
+  button { background: #4f46e5; color: #fff; border: none; border-radius: 12px; width: 52px; height: 52px; font-size: 26px; cursor: pointer; }
+  button:active { transform: scale(.94); }
+  button.minus { background: #e5e7eb; color: #111827; }
+  .small { font-size: 12px; color: #6b7280; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 6px 4px; text-align: center; border-bottom: 1px solid #e5e7eb; }
+  th { color: #6b7280; font-weight: 600; }
+  .reset { width: 100%; height: 44px; font-size: 14px; background: #ef4444; margin-top: 4px; }
+  #chatlog { max-height: 240px; overflow: auto; font-size: 14px; margin-bottom: 8px; }
+  #chatlog p { margin: 6px 0; line-height: 1.4; }
+  .chatrow { display: flex; gap: 8px; }
+  .chatrow input { flex: 1; padding: 12px; border: 1px solid #d1d5db; border-radius: 12px; font-size: 14px; min-width: 0; }
+  .chatrow button { width: 70px; font-size: 15px; }
+</style>
+</head>
+<body>
+  <h1>My Day</h1>
+  <div class="date" id="date"></div>
+
+  <div class="card">
+    <h2>😴 Sleep (hours)</h2>
+    <div class="row">
+      <button class="minus" onclick="change('sleep', -0.5)">−</button>
+      <div class="val" id="sleep">0</div>
+      <button onclick="change('sleep', 0.5)">+</button>
+    </div>
+    <div class="small">Each tap changes half an hour</div>
+  </div>
+
+  <div class="card">
+    <h2>🏋️ Gym exercises</h2>
+    <div class="row">
+      <button class="minus" onclick="change('gym', -1)">−</button>
+      <div class="val" id="gym">0</div>
+      <button onclick="change('gym', 1)">+</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🎓 College lectures attended</h2>
+    <div class="row">
+      <button class="minus" onclick="change('lectures', -1)">−</button>
+      <div class="val" id="lectures">0</div>
+      <button onclick="change('lectures', 1)">+</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>💧 Water (glasses)</h2>
+    <div class="row">
+      <button class="minus" onclick="change('water', -1)">−</button>
+      <div class="val" id="water">0</div>
+      <button onclick="change('water', 1)">+</button>
+    </div>
+    <div class="small">Target: 8 glasses</div>
+  </div>
+
+  <div class="card">
+    <h2>💬 Ask your day</h2>
+    <div id="chatlog"></div>
+    <div class="chatrow">
+      <input id="q" placeholder="How much water today?">
+      <button onclick="ask()">Send</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📅 Last 7 days</h2>
+    <table>
+      <thead><tr><th>Day</th><th>Sleep</th><th>Gym</th><th>Lec</th><th>Water</th></tr></thead>
+      <tbody id="history"></tbody>
+    </table>
+  </div>
+
+  <button class="reset" onclick="resetToday()">Reset today's data</button>
+
+<script>
+  const KEY = 'dayTrackerData';
+  const fields = ['sleep', 'gym', 'lectures', 'water'];
+  let data = JSON.parse(localStorage.getItem(KEY) || '{}');
+
+  function todayKey(offset = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() - offset);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function getDay(key) {
+    return data[key] || { sleep: 0, gym: 0, lectures: 0, water: 0 };
+  }
+
+  function save() { localStorage.setItem(KEY, JSON.stringify(data)); }
+
+  function change(field, step) {
+    const key = todayKey();
+    const day = getDay(key);
+    day[field] = Math.max(0, +(day[field] + step).toFixed(1));
+    data[key] = day;
+    save();
+    render();
+  }
+
+  function resetToday() {
+    if (confirm('Set all of today\'s data to zero?')) {
+      delete data[todayKey()];
+      save();
+      render();
+    }
+  }
+
+  function render() {
+    document.getElementById('date').textContent =
+      new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+    const today = getDay(todayKey());
+    fields.forEach(f => document.getElementById(f).textContent = today[f]);
+
+    const rows = [];
+    for (let i = 0; i < 7; i++) {
+      const key = todayKey(i);
+      const d = getDay(key);
+      const label = i === 0 ? 'Today' : key.slice(5);
+      rows.push('<tr><td>' + label + '</td><td>' + d.sleep + '</td><td>' + d.gym + '</td><td>' + d.lectures + '</td><td>' + d.water + '</td></tr>');
+    }
+    document.getElementById('history').innerHTML = rows.join('');
+  }
+
+  function addMsg(who, text) {
+    const log = document.getElementById('chatlog');
+    const p = document.createElement('p');
+    p.textContent = (who === 'me' ? 'You: ' : 'Bot: ') + text;
+    log.appendChild(p);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function rulesReply(q) {
+    q = q.toLowerCase();
+    const t = getDay(todayKey());
+    if (q.includes('water')) return 'You drank ' + t.water + ' glasses today. The target is 8.';
+    if (q.includes('sleep')) return 'You slept ' + t.sleep + ' hours. Aim for 7 to 8.';
+    if (q.includes('gym') || q.includes('exercise')) return 'You did ' + t.gym + ' gym exercises today.';
+    if (q.includes('lecture') || q.includes('college')) return 'You attended ' + t.lectures + ' lectures today.';
+    if (q.includes('summary') || q.includes('today')) return 'Today: sleep ' + t.sleep + 'h, gym ' + t.gym + ', lectures ' + t.lectures + ', water ' + t.water + ' glasses.';
+    return 'I can tell you about sleep, gym, lectures or water. Try asking one of those.';
+  }
+
+  async function ask() {
+    const input = document.getElementById('q');
+    const q = input.value.trim();
+    if (!q) return;
+    input.value = '';
+    addMsg('me', q);
+    try {
+      const history = [0,1,2,3,4,5,6].map(function(i) {
+        return Object.assign({ date: todayKey(i) }, getDay(todayKey(i)));
+      });
+      const r = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ question: q, today: getDay(todayKey()), history: history })
+      });
+      const j = await r.json();
+      addMsg('bot', j.mode === 'ai' ? j.reply : rulesReply(q));
+    } catch (e) {
+      addMsg('bot', rulesReply(q));
+    }
+  }
+
+  document.getElementById('q').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') ask();
+  });
+
+  render();
+</script>
+</body>
+</html>
